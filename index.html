@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HouseHunt - Find Your Perfect Rental Home</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #f8f9fa; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar { background: #2c3e50; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .navbar-brand { font-weight: bold; font-size: 1.5rem; }
+        .card { border: none; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 1.5rem; }
+        .btn-primary { background: #3498db; border: none; }
+        .btn-primary:hover { background: #2980b9; }
+        .property-card { transition: transform 0.2s; cursor: pointer; }
+        .property-card:hover { transform: translateY(-5px); }
+        .alert { border-radius: 8px; }
+        .auth-container { max-width: 400px; margin: 60px auto; }
+        .dashboard-section { margin-top: 30px; }
+        .loading { display: none; }
+        .hidden { display: none; }
+        #chatMessages { height: 400px; overflow-y: auto; border: 1px solid #ddd; padding: 15px; border-radius: 8px; }
+        .message { margin: 10px 0; padding: 10px; border-radius: 5px; }
+        .message-sent { background: #d4edda; text-align: right; }
+        .message-received { background: #e7e7e7; text-align: left; }
+    </style>
+</head>
+<body>
+
+<!-- Navigation -->
+<nav class="navbar navbar-expand-lg navbar-dark mb-4">
+    <div class="container">
+        <a class="navbar-brand" href="#home">🏠 HouseHunt</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item"><a class="nav-link" href="#" onclick="showPage('home')">Home</a></li>
+                <span id="authLinks"></span>
+                <span id="userNav" class="hidden">
+                    <li class="nav-item"><span class="nav-link" id="userGreeting"></span></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showPage('dashboard')">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#" onclick="showPage('chat')">Chat</a></li>
+                    <li class="nav-item"><button class="btn btn-danger btn-sm" onclick="logout()">Logout</button></li>
+                </span>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<!-- Main Container -->
+<div class="container">
+    
+    <!-- Home Page -->
+    <div id="home" class="page">
+        <div class="text-center py-5">
+            <h1 class="display-4 mb-4">Welcome to HouseHunt 🏠</h1>
+            <p class="lead mb-4">Find your perfect rental home</p>
+            <span id="homeAuthButtons">
+                <button class="btn btn-primary btn-lg me-2" onclick="showPage('login')">Login</button>
+                <button class="btn btn-success btn-lg" onclick="showPage('register')">Register</button>
+            </span>
+        </div>
+        <div class="row mt-5">
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">🔐 Secure</h5>
+                        <p class="card-text">JWT authentication & role-based access control</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">💬 Chat</h5>
+                        <p class="card-text">Real-time messaging with Socket.io</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">📱 Modern</h5>
+                        <p class="card-text">Responsive design & smooth experience</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login -->
+    <div id="login" class="page hidden">
+        <div class="auth-container">
+            <div class="card">
+                <div class="card-body">
+                    <h3 class="card-title text-center mb-4">Login</h3>
+                    <div id="loginError" class="alert alert-danger hidden"></div>
+                    <form onsubmit="handleLogin(event)">
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" class="form-control" id="loginEmail" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Password</label>
+                            <input type="password" class="form-control" id="loginPassword" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Login</button>
+                    </form>
+                    <p class="text-center mt-3">Don't have an account? <a href="#" onclick="showPage('register')">Register here</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Register -->
+    <div id="register" class="page hidden">
+        <div class="auth-container">
+            <div class="card">
+                <div class="card-body">
+                    <h3 class="card-title text-center mb-4">Register</h3>
+                    <div id="registerError" class="alert alert-danger hidden"></div>
+                    <div id="registerSuccess" class="alert alert-success hidden"></div>
+                    <form onsubmit="handleRegister(event)">
+                        <div class="mb-3">
+                            <label class="form-label">Name</label>
+                            <input type="text" class="form-control" id="registerName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" class="form-control" id="registerEmail" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Password</label>
+                            <input type="password" class="form-control" id="registerPassword" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Role</label>
+                            <select class="form-select" id="registerRole">
+                                <option value="renter">Renter</option>
+                                <option value="owner">Owner</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-success w-100">Register</button>
+                    </form>
+                    <p class="text-center mt-3">Already have an account? <a href="#" onclick="showPage('login')">Login here</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard" class="page hidden">
+        <h2 class="mb-4">Dashboard</h2>
+        
+        <!-- Renter Dashboard -->
+        <div id="renterDash" class="hidden">
+            <div class="dashboard-section">
+                <h4>🔍 Search Properties</h4>
+                <div class="row mb-3">
+                    <div class="col-md-3"><input type="text" class="form-control" id="filterLocation" placeholder="Location"></div>
+                    <div class="col-md-2"><input type="number" class="form-control" id="filterMinPrice" placeholder="Min Price"></div>
+                    <div class="col-md-2"><input type="number" class="form-control" id="filterMaxPrice" placeholder="Max Price"></div>
+                    <div class="col-md-2"><input type="number" class="form-control" id="filterBedrooms" placeholder="Bedrooms"></div>
+                    <div class="col-md-3"><button class="btn btn-primary w-100" onclick="searchProperties()">Search</button></div>
+                </div>
+            </div>
+
+            <div class="dashboard-section">
+                <h5>Available Properties</h5>
+                <div id="propertiesList" class="row"></div>
+            </div>
+
+            <div class="dashboard-section">
+                <h5>My Bookings</h5>
+                <div id="bookingsList"></div>
+            </div>
+        </div>
+
+        <!-- Owner Dashboard -->
+        <div id="ownerDash" class="hidden">
+            <div class="dashboard-section">
+                <h4>Add New Property</h4>
+                <form onsubmit="handleAddProperty(event)" class="row">
+                    <div class="col-md-6 mb-3">
+                        <input type="text" class="form-control" id="propTitle" placeholder="Property Title" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <input type="text" class="form-control" id="propLocation" placeholder="Location" required>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <input type="number" class="form-control" id="propPrice" placeholder="Price (₹/month)" required>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <input type="number" class="form-control" id="propBedrooms" placeholder="Bedrooms" value="1">
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <select class="form-select" id="propType">
+                            <option value="apartment">Apartment</option>
+                            <option value="house">House</option>
+                            <option value="studio">Studio</option>
+                        </select>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <textarea class="form-control" id="propDesc" placeholder="Description"></textarea>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <input type="text" class="form-control" id="propAmenities" placeholder="Amenities (comma-separated)">
+                    </div>
+                    <button type="submit" class="btn btn-success">Add Property</button>
+                </form>
+            </div>
+
+            <div class="dashboard-section">
+                <h5>My Properties</h5>
+                <div id="myPropertiesList" class="row"></div>
+            </div>
+
+            <div class="dashboard-section">
+                <h5>Booking Requests</h5>
+                <div id="bookingRequests"></div>
+            </div>
+        </div>
+
+        <!-- Admin Dashboard -->
+        <div id="adminDash" class="hidden">
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5>Total Users</h5>
+                            <p class="fs-3" id="totalUsers">0</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5>Total Properties</h5>
+                            <p class="fs-3" id="totalProperties">0</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5>Total Bookings</h5>
+                            <p class="fs-3" id="totalBookings">0</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard-section">
+                <h5>👥 Users</h5>
+                <div id="usersList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat -->
+    <div id="chat" class="page hidden">
+        <h2 class="mb-4">💬 Real-Time Chat</h2>
+        <div class="row">
+            <div class="col-md-9">
+                <div class="card">
+                    <div class="card-header">
+                        <input type="text" class="form-control" id="chatWithUserId" placeholder="Enter user ID to chat with">
+                    </div>
+                    <div id="chatMessages"></div>
+                    <div class="card-footer d-flex gap-2">
+                        <input type="text" class="form-control" id="chatInput" placeholder="Type message...">
+                        <button class="btn btn-primary" onclick="sendMessage()">Send</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Footer -->
+<footer class="bg-dark text-white text-center py-4 mt-5">
+    <p>&copy; 2026 HouseHunt. All rights reserved.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const API = 'http://localhost:5000/api';
+let user = null;
+let token = null;
+let socket = null;
+
+// Load user from localStorage
+window.addEventListener('load', () => {
+    const savedToken = localStorage.getItem('token');
+    const savedUser = localStorage.getItem('user');
+    if (savedToken && savedUser) {
+        token = savedToken;
+        user = JSON.parse(savedUser);
+        updateNav();
+        connectSocket();
+        showPage('dashboard');
+    } else {
+        showPage('home');
+    }
+});
+
+// Navigation
+function showPage(page) {
+    document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+    document.getElementById(page)?.classList.remove('hidden');
+    
+    if (page === 'dashboard' && user) {
+        loadDashboard();
+    } else if (page === 'chat' && user) {
+        loadChat();
+    }
+}
+
+function updateNav() {
+    const authLinks = document.getElementById('authLinks');
+    const userNav = document.getElementById('userNav');
+    const homeAuthButtons = document.getElementById('homeAuthButtons');
+    
+    if (user) {
+        authLinks.innerHTML = '';
+        userNav.classList.remove('hidden');
+        homeAuthButtons.classList.add('hidden');
+        document.getElementById('userGreeting').textContent = `Welcome, ${user.name}!`;
+        
+        if (user.role === 'owner') {
+            userNav.innerHTML += '<li class="nav-item"><a class="nav-link" href="#" onclick="showPage(\'dashboard\')">Add Property</a></li>';
+        } else if (user.role === 'admin') {
+            userNav.innerHTML += '<li class="nav-item"><a class="nav-link" href="#" onclick="showPage(\'dashboard\')">Admin</a></li>';
+        }
+    } else {
+        authLinks.innerHTML = '<li class="nav-item"><a class="nav-link" href="#" onclick="showPage(\'login\')">Login</a></li><li class="nav-item"><a class="nav-link" href="#" onclick="showPage(\'register\')">Register</a></li>';
+        userNav.classList.add('hidden');
+        homeAuthButtons.classList.remove('hidden');
+    }
+}
+
+// Auth
+async function handleLogin(e) {
+    e.preventDefault();
+    const email = document.getElementById('loginEmail').value;
+    const password = document.getElementById('loginPassword').value;
+    const errorDiv = document.getElementById('loginError');
+    
+    try {
+        const res = await fetch(`${API}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+            token = data.token;
+            user = data.user;
+            localStorage.setItem('token', token);
+            localStorage.setItem('user', JSON.stringify(user));
+            updateNav();
+            connectSocket();
+            showPage('dashboard');
+        } else {
+            errorDiv.textContent = data.message || 'Login failed';
+            errorDiv.classList.remove('hidden');
+        }
+    } catch (err) {
+        errorDiv.textContent = 'Error: ' + err.message;
+        errorDiv.classList.remove('hidden');
+    }
+}
+
+async function handleRegister(e) {
+    e.preventDefault();
+    const name = document.getElementById('registerName').value;
+    const email = document.getElementById('registerEmail').value;
+    const password = document.getElementById('registerPassword').value;
+    const role = document.getElementById('registerRole').value;
+    const errorDiv = document.getElementById('registerError');
+    const successDiv = document.getElementById('registerSuccess');
+    
+    try {
+        const res = await fetch(`${API}/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, email, password, role })
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+            successDiv.textContent = 'Registration successful! Redirecting to login...';
+            successDiv.classList.remove('hidden');
+            setTimeout(() => showPage('login'), 2000);
+        } else {
+            errorDiv.textContent = data.message || 'Registration failed';
+            errorDiv.classList.remove('hidden');
+        }
+    } catch (err) {
+        errorDiv.textContent = 'Error: ' + err.message;
+        errorDiv.classList.remove('hidden');
+    }
+}
+
+function logout() {
+    token = null;
+    user = null;
+    localStorage.clear();
+    updateNav();
+    if (socket) socket.disconnect();
+    showPage('home');
+}
+
+// Dashboard
+async function loadDashboard() {
+    if (user.role === 'renter') {
+        document.getElementById('renterDash').classList.remove('hidden');
+        document.getElementById('ownerDash').classList.add('hidden');
+        document.getElementById('adminDash').classList.add('hidden');
+        searchProperties();
+        loadBookings();
+    } else if (user.role === 'owner') {
+        document.getElementById('ownerDash').classList.remove('hidden');
+        document.getElementById('renterDash').classList.add('hidden');
+        document.getElementById('adminDash').classList.add('hidden');
+        loadOwnerProperties();
+        loadBookingRequests();
+    } else if (user.role === 'admin') {
+        document.getElementById('adminDash').classList.remove('hidden');
+        document.getElementById('renterDash').classList.add('hidden');
+        document.getElementById('ownerDash').classList.add('hidden');
+        loadAdminData();
+    }
+}
+
+async function searchProperties() {
+    const location = document.getElementById('filterLocation').value;
+    const minPrice = document.getElementById('filterMinPrice').value;
+    const maxPrice = document.getElementById('filterMaxPrice').value;
+    const bedrooms = document.getElementById('filterBedrooms').value;
+    
+    const params = new URLSearchParams();
+    if (location) params.append('location', location);
+    if (minPrice) params.append('minPrice', minPrice);
+    if (maxPrice) params.append('maxPrice', maxPrice);
+    if (bedrooms) params.append('bedrooms', bedrooms);
+    
+    try {
+        const res = await fetch(`${API}/properties?${params}`);
+        const data = await res.json();
+        
+        const list = document.getElementById('propertiesList');
+        list.innerHTML = '';
+        
+        data.properties.forEach(prop => {
+            list.innerHTML += `
+                <div class="col-md-4">
+                    <div class="card property-card">
+                        <div class="card-body">
+                            <h5 class="card-title">${prop.title}</h5>
+                            <p class="card-text text-muted">${prop.location}</p>
+                            <p class="fw-bold">₹${prop.price}/month</p>
+                            <small>Bedrooms: ${prop.bedrooms} | ${prop.propertyType}</small>
+                            <br><br>
+                            <button class="btn btn-sm btn-primary" onclick="bookProperty('${prop._id}')">Book Now</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+    } catch (err) {
+        console.error('Error:', err);
+    }
+}
+
+async function bookProperty(propertyId) {
+    const message = prompt('Enter booking message (optional):');
+    console.log(`Booking property: ${propertyId}`);
+    alert('Booking request sent! (Mock - Check backend logs for details)');
+}
+
+async function loadBookings() {
+    try {
+        const res = await fetch(`${API}/bookings`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const bookings = await res.json();
+        
+        const list = document.getElementById('bookingsList');
+        list.innerHTML = '';
+        
+        if (bookings.length === 0) {
+            list.innerHTML = '<p>No bookings yet.</p>';
+            return;
+        }
+        
+        list.innerHTML = '<table class="table"><thead><tr><th>Property</th><th>Status</th></tr></thead><tbody>';
+        bookings.forEach(b => {
+            list.innerHTML += `<tr><td>${b.property?.title || 'Unknown'}</td><td><span class="badge bg-info">${b.status}</span></td></tr>`;
+        });
+        list.innerHTML += '</tbody></table>';
+    } catch (err) {
+        console.error('Error:', err);
+    }
+}
+
+async function handleAddProperty(e) {
+    e.preventDefault();
+    const propData = {
+        title: document.getElementById('propTitle').value,
+        location: document.getElementById('propLocation').value,
+        price: Number(document.getElementById('propPrice').value),
+        bedrooms: Number(document.getElementById('propBedrooms').value),
+        propertyType: document.getElementById('propType').value,
+        description: document.getElementById('propDesc').value,
+        amenities: document.getElementById('propAmenities').value.split(',').map(a => a.trim())
+    };
+    
+    try {
+        const res = await fetch(`${API}/properties`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(propData)
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+            alert('Property added successfully!');
+            e.target.reset();
+            loadOwnerProperties();
+        } else {
+            alert('Error: ' + (data.message || 'Failed to add property'));
+        }
+    } catch (err) {
+        alert('Error: ' + err.message);
+    }
+}
+
+async function loadOwnerProperties() {
+    try {
+        const res = await fetch(`${API}/properties/owner/me`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const properties = await res.json();
+        
+        const list = document.getElementById('myPropertiesList');
+        list.innerHTML = '';
+        
+        if (properties.length === 0) {
+            list.innerHTML = '<p>No properties listed yet.</p>';
+            return;
+        }
+        
+        properties.forEach(prop => {
+            list.innerHTML += `
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title">${prop.title}</h5>
+                            <p class="card-text">${prop.location}</p>
+                            <p class="fw-bold">₹${prop.price}/month</p>
+                            <button class="btn btn-sm btn-danger" onclick="deleteProperty('${prop._id}')">Delete</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+    } catch (err) {
+        console.error('Error:', err);
+    }
+}
+
+async function deleteProperty(propId) {
+    if (!confirm('Delete this property?')) return;
+    
+    try {
+        const res = await fetch(`${API}/properties/${propId}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (res.ok) {
+            alert('Property deleted!');
+            loadOwnerProperties();
+        }
+    } catch (err) {
+        alert('Error: ' + err.message);
+    }
+}
+
+async function loadBookingRequests() {
+    try {
+        const res = await fetch(`${API}/bookings`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const bookings = await res.json();
+        const ownerBookings = bookings.filter(b => b.owner._id === user.id);
+        
+        const list = document.getElementById('bookingRequests');
+        list.innerHTML = '';
+        
+        if (ownerBookings.length === 0) {
+            list.innerHTML = '<p>No booking requests.</p>';
+            return;
+        }
+        
+        list.innerHTML = '<table class="table"><thead><tr><th>Property</th><th>Renter</th><th>Status</th><th>Action</th></tr></thead><tbody>';
+        ownerBookings.forEach(b => {
+            if (b.status === 'pending') {
+                list.innerHTML += `
+                    <tr>
+                        <td>${b.property?.title}</td>
+                        <td>${b.renter?.email}</td>
+                        <td>${b.status}</td>
+                        <td>
+                            <button class="btn btn-sm btn-success" onclick="approveBooking('${b._id}')">Approve</button>
+                            <button class="btn btn-sm btn-danger" onclick="rejectBooking('${b._id}')">Reject</button>
+                        </td>
+                    </tr>
+                `;
+            }
+        });
+        list.innerHTML += '</tbody></table>';
+    } catch (err) {
+        console.error('Error:', err);
+    }
+}
+
+async function approveBooking(bookingId) {
+    try {
+        await fetch(`${API}/bookings/${bookingId}/status`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ status: 'approved' })
+        });
+        loadBookingRequests();
+    } catch (err) {
+        alert('Error: ' + err.message);
+    }
+}
+
+async function rejectBooking(bookingId) {
+    try {
+        await fetch(`${API}/bookings/${bookingId}/status`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ status: 'rejected' })
+        });
+        loadBookingRequests();
+    } catch (err) {
+        alert('Error: ' + err.message);
+    }
+}
+
+async function loadAdminData() {
+    try {
+        const [usersRes, analyticsRes] = await Promise.all([
+            fetch(`${API}/admin/users`, { headers: { 'Authorization': `Bearer ${token}` } }),
+            fetch(`${API}/admin/analytics`, { headers: { 'Authorization': `Bearer ${token}` } })
+        ]);
+        
+        const users = await usersRes.json();
+        const analytics = await analyticsRes.json();
+        
+        document.getElementById('totalUsers').textContent = analytics.totalUsers;
+        document.getElementById('totalProperties').textContent = analytics.totalProperties;
+        document.getElementById('totalBookings').textContent = analytics.totalBookings;
+        
+        const usersList = document.getElementById('usersList');
+        usersList.innerHTML = '<table class="table"><thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>';
+        
+        users.forEach(u => {
+            usersList.innerHTML += `
+                <tr>
+                    <td>${u.email}</td>
+                    <td>${u.role}</td>
+                    <td>${u.isBlocked ? '🚫 Blocked' : '✅ Active'}</td>
+                    <td>
+                        ${u.role === 'owner' && !u.isApproved ? `<button class="btn btn-sm btn-success" onclick="approveOwner('${u._id}')">Approve</button>` : ''}
+                        <button class="btn btn-sm btn-danger" onclick="blockUser('${u._id}')">Block</button>
+                    </td>
+                </tr>
+            `;
+        });
+        usersList.innerHTML += '</tbody></table>';
+    } catch (err) {
+        console.error('Error:', err);
+    }
+}
+
+async function approveOwner(userId) {
+    try {
+        await fetch(`${API}/admin/users/${userId}/approve`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        loadAdminData();
+    } catch (err) {
+        alert('Error: ' + err.message);
+    }
+}
+
+async function blockUser(userId) {
+    try {
+        await fetch(`${API}/admin/users/${userId}/block`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        loadAdminData();
+    } catch (err) {
+        alert('Error: ' + err.message);
+    }
+}
+
+// Chat
+function connectSocket() {
+    socket = io('http://localhost:5000', { auth: { token } });
+    socket.on('message', (msg) => {
+        displayMessage(msg, 'received');
+    });
+}
+
+function loadChat() {
+    document.getElementById('chatMessages').innerHTML = '';
+}
+
+function sendMessage() {
+    const withUserId = document.getElementById('chatWithUserId').value;
+    const content = document.getElementById('chatInput').value;
+    
+    if (!withUserId || !content) {
+        alert('Enter user ID and message');
+        return;
+    }
+    
+    socket?.emit('send_message', { to: withUserId, content });
+    displayMessage({ content, from: user.id }, 'sent');
+    document.getElementById('chatInput').value = '';
+}
+
+function displayMessage(msg, type) {
+    const el = document.createElement('div');
+    el.className = `message message-${type}`;
+    el.textContent = msg.content;
+    document.getElementById('chatMessages').appendChild(el);
+    document.getElementById('chatMessages').scrollTop = document.getElementById('chatMessages').scrollHeight;
+}
+</script>
+
+</body>
+</html>
