@@ -215,3 +215,27 @@ Ready for production deployment on:
 ## 📄 License
 
 MIT
+🎥 Demo Video
+
+(Add your YouTube or Drive link here)
+
+---
+
+🔥 This version:
+
+- Looks professional  
+- Cleanly formatted  
+- Perfect for GitHub  
+- Good for college project  
+- Good for hackathon evaluation  
+
+---
+
+If you want, I can now:
+
+- Add professional badges (build, license, tech stack)
+- Add demo video thumbnail format
+- Add deployment link section
+- Make it look like top 1% GitHub repo
+
+Tell me what you want next 😎
